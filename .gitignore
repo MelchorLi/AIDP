@@ -1,39 +1,49 @@
-target/
-!.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
-.kotlin
-
-### IntelliJ IDEA ###
-.idea/modules.xml
-.idea/jarRepositories.xml
-.idea/compiler.xml
-.idea/libraries/
-*.iws
-*.iml
-*.ipr
-
-### Eclipse ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
 build/
-!**/src/main/**/build/
-!**/src/test/**/build/
+*.egg
+.eggs/
 
-### VS Code ###
-.vscode/
+# 虚拟环境
+venv/
+.venv/
+env/
+.env
+.env.local
 
-### Mac OS ###
+# IDE
+.idea/
+*.swp
+*.swo
+
+# OS
 .DS_Store
+Thumbs.db
+
+# 日志
+*.log
+*.log.*
+
+# 数据
+data/
+*.db
+*.duckdb
+
+# 评测
+badcase_archive/
+eval_reports/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# 临时文件
+tmp/
+temp/
+*.tmp
+
+# Docker
+docker-compose.override.yml

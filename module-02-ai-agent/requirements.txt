@@ -1,0 +1,36 @@
+# 模块2: AI Agent 依赖
+
+# common 基础库 (本地引用)
+# pip install -e ../common
+
+# FastAPI 服务
+fastapi>=0.109.0
+uvicorn[standard]>=0.25.0
+
+# AI/LLM
+langchain>=0.1.0
+langchain-openai>=0.0.5
+openai>=1.7.0
+tiktoken>=0.5.0
+
+# 向量检索
+pymilvus>=2.3.0
+sentence-transformers>=2.2.0
+
+# 文本处理
+jinja2>=3.1.0
+pyyaml>=6.0
+
+# HTTP 客户端
+httpx>=0.26.0
+
+# 数据校验
+pydantic>=2.5.0
+
+# 工具
+python-dotenv>=1.0.0
+
+# 测试
+pytest>=7.4.0
+pytest-asyncio>=0.23.0
+pytest-cov>=4.1.0

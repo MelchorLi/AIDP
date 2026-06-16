@@ -1,0 +1,172 @@
+# CI/CD 流水线 —— 4 阶段门禁
+# 阶段1: 单元测试 (阻断合并)
+# 阶段2: AI 冒烟测试 (阻断合并)
+# 阶段3: 全量回归评测 (异步，PR 评论展示)
+# 阶段4: 指标校验 (异步，PR 评论展示)
+
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: "3.10"
+
+jobs:
+  # ═══════════════════════════════════════════════════════════
+  # 阶段1: 单元测试 —— 模块1 & 3 + common
+  # ═══════════════════════════════════════════════════════════
+  unit-tests:
+    name: "阶段1: 单元测试"
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: ai_platform
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: change_me
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies (common)
+        run: |
+          pip install -r common/requirements.txt
+
+      - name: Run common tests
+        run: pytest common/tests/ -v --tb=short --cov=common --cov-report=term
+
+      - name: Run linting
+        run: |
+          pip install black isort ruff
+          black --check common/ module-01-data-pipeline/ module-03-knowledge-graph/
+          ruff check common/ module-01-data-pipeline/ module-03-knowledge-graph/
+
+  # ═══════════════════════════════════════════════════════════
+  # 阶段2: AI 冒烟测试 (20个核心Case, < 5分钟)
+  # ═══════════════════════════════════════════════════════════
+  ai-smoke:
+    name: "阶段2: AI 冒烟测试"
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r common/requirements.txt
+          pip install -r module-02-ai-agent/requirements.txt
+
+      - name: Run AI smoke tests
+        run: python scripts/run_regression.py --mode smoke --max-cases 20 --timeout 300
+
+      - name: Upload smoke test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-smoke-report
+          path: eval_reports/smoke_report.json
+
+  # ═══════════════════════════════════════════════════════════
+  # 阶段3: 全量回归评测 (完整 Golden Dataset)
+  # ═══════════════════════════════════════════════════════════
+  full-regression:
+    name: "阶段3: 全量回归评测"
+    runs-on: ubuntu-latest
+    needs: ai-smoke
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r common/requirements.txt
+          pip install -r module-02-ai-agent/requirements.txt
+
+      - name: Run full regression
+        run: python scripts/run_regression.py --mode full --output eval_reports/regression_report.json
+
+      - name: Post regression report as PR comment
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const report = JSON.parse(fs.readFileSync('eval_reports/regression_report.json', 'utf8'));
+            const summary = `## AI 回归评测报告
+            | 指标 | 当前值 | 阈值 | 状态 |
+            |------|--------|------|------|
+            | 召回率 (Recall@5) | ${report.recall_at_5.toFixed(2)} | > 0.95 | ${report.recall_at_5 > 0.95 ? '✅' : '❌'} |
+            | 答案相关性 (LLM评分) | ${report.llm_score.toFixed(1)} | > 4.0/5.0 | ${report.llm_score > 4.0 ? '✅' : '❌'} |
+            | 格式合规率 | ${(report.format_compliance * 100).toFixed(0)}% | 100% | ${report.format_compliance === 1.0 ? '✅' : '❌'} |
+            | Badcase 增量 | ${report.badcase_delta} | < 5% | ${report.badcase_delta < 5 ? '✅' : '❌'} |
+            `;
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: summary
+            });
+
+  # ═══════════════════════════════════════════════════════════
+  # 阶段4: 指标校验
+  # ═══════════════════════════════════════════════════════════
+  metrics-check:
+    name: "阶段4: 指标校验"
+    runs-on: ubuntu-latest
+    needs: full-regression
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r common/requirements.txt
+          pip install -r module-02-ai-agent/requirements.txt
+
+      - name: Run metrics check
+        run: python scripts/check_metrics.py --baseline main --current HEAD
+
+      - name: Report metrics result
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '⚠️ 指标校验未通过：准确率下降或延迟增加超过 5%，请检查评测报告详情。'
+            });

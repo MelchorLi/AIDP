@@ -1,0 +1,18 @@
+# common 共享库依赖
+# 所有模块的基础依赖，保持最小化
+
+# 配置管理
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+
+# 数据库
+sqlalchemy[asyncio]>=2.0.25
+asyncpg>=0.29.0
+neo4j>=5.17.0
+redis[hiredis]>=5.0.0
+pymilvus>=2.3.0
+
+# 可观测性
+prometheus-client>=0.18.0
+
+# 日志 (标准库 logging + structlog 预留)

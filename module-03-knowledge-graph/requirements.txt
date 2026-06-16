@@ -1,0 +1,33 @@
+# 模块3: 知识图谱依赖
+
+# common 基础库 (本地引用)
+# pip install -e ../common
+
+# FastAPI 服务
+fastapi>=0.109.0
+uvicorn[standard]>=0.25.0
+
+# 图数据库
+neo4j>=5.17.0
+
+# NLP / 实体抽取
+spacy>=3.7.0
+# transformers>=4.36.0  # 需要时取消注释
+
+# 数据处理
+pandas>=2.1.0
+
+# 数据校验
+pydantic>=2.5.0
+pyyaml>=6.0
+
+# HTTP 客户端
+httpx>=0.26.0
+
+# 工具
+python-dotenv>=1.0.0
+
+# 测试
+pytest>=7.4.0
+pytest-asyncio>=0.23.0
+pytest-cov>=4.1.0
